@@ -14,6 +14,7 @@ import {
   estaLeido,
   esFavorito,
   textoLibreContiene,
+  tieneEtiqueta,
 } from '../domain/filtros/PredicadosCorreo';
 import {
   obtenerAsuntos as extraerAsuntos,
@@ -27,15 +28,17 @@ export interface OpcionesGestorCorreos {
   bandejaEntrada?: IBandeja<any>;
   bandejaEnviados?: IBandeja<any>;
   bandejaBorradores?: IBandeja<any>;
+  bandejaSpam?: IBandeja<any>;
   bandejaEliminados?: BandejaEliminados<any>;
   registroFiltros?: RegistroFiltros;
 }
 
 // Matriz declarativa de transiciones fisicas permitidas entre bandejas (SOLID: OCP)
 const MOVIMIENTOS_PERMITIDOS: ReadonlyMap<TipoBandeja, ReadonlyArray<TipoBandeja>> = new Map([
-  [TipoBandeja.ENTRADA, [TipoBandeja.ELIMINADOS]],
+  [TipoBandeja.ENTRADA, [TipoBandeja.ELIMINADOS, TipoBandeja.SPAM]],
   [TipoBandeja.ENVIADOS, [TipoBandeja.ELIMINADOS]],
   [TipoBandeja.BORRADORES, [TipoBandeja.ELIMINADOS]],
+  [TipoBandeja.SPAM, [TipoBandeja.ENTRADA, TipoBandeja.ELIMINADOS]],
   [TipoBandeja.ELIMINADOS, []], // Solo se sale de eliminados mediante restaurar()
 ]);
 
@@ -43,6 +46,8 @@ export class GestorCorreos {
   private bandejas: Map<TipoBandeja, IBandeja<any>>;
   private papelera: BandejaEliminados<any>;
   private registroFiltros: RegistroFiltros;
+  private remitentesBloqueados: Set<string>;
+  private dominiosBloqueados: Set<string>;
 
   // Inyeccion de dependencias desacoplada con valores por defecto (SOLID: DIP)
   constructor(opciones: OpcionesGestorCorreos = {}) {
@@ -59,11 +64,17 @@ export class GestorCorreos {
       TipoBandeja.BORRADORES,
       opciones.bandejaBorradores ?? new Bandeja(TipoBandeja.BORRADORES)
     );
+    this.bandejas.set(
+      TipoBandeja.SPAM,
+      opciones.bandejaSpam ?? new Bandeja(TipoBandeja.SPAM)
+    );
 
     this.papelera = opciones.bandejaEliminados ?? new BandejaEliminados();
     this.bandejas.set(TipoBandeja.ELIMINADOS, this.papelera);
 
     this.registroFiltros = opciones.registroFiltros ?? new RegistroFiltros();
+    this.remitentesBloqueados = new Set<string>();
+    this.dominiosBloqueados = new Set<string>();
   }
 
   obtenerBandeja(tipo: TipoBandeja): ReadonlyArray<Correo> {
@@ -87,8 +98,10 @@ export class GestorCorreos {
         `El correo con ID "${correo.id}" ya existe en el sistema (bandeja ${ubicacion}).`
       );
     }
-    const bandejaEntrada = this.bandejas.get(TipoBandeja.ENTRADA)!;
-    bandejaEntrada.agregar(correo);
+    const bandejaDestino = this.estaBloqueado(correo.remitente.correo)
+      ? this.bandejas.get(TipoBandeja.SPAM)!
+      : this.bandejas.get(TipoBandeja.ENTRADA)!;
+    bandejaDestino.agregar(correo);
   }
 
   guardarEnBorradores(correo: Correo): void {
@@ -355,5 +368,95 @@ export class GestorCorreos {
       porcentajeLeidos: porcentajeLeidos(correos),
       porRemitente: contarPorRemitente(correos),
     };
+  }
+
+  // --- Gestion de Spam y Bloqueo de Remitentes/Dominios ---
+
+  bloquearRemitente(direccionCorreo: string): void {
+    const normalizado = direccionCorreo ? direccionCorreo.trim().toLowerCase() : '';
+    if (normalizado.length === 0) {
+      throw new Error('La direccion de correo a bloquear no puede estar vacia.');
+    }
+    this.remitentesBloqueados.add(normalizado);
+  }
+
+  desbloquearRemitente(direccionCorreo: string): void {
+    if (!direccionCorreo) return;
+    this.remitentesBloqueados.delete(direccionCorreo.trim().toLowerCase());
+  }
+
+  bloquearDominio(dominio: string): void {
+    const limpio = dominio ? dominio.trim().toLowerCase().replace(/^@+/, '') : '';
+    if (limpio.length === 0) {
+      throw new Error('El dominio a bloquear no puede estar vacio.');
+    }
+    this.dominiosBloqueados.add(limpio);
+  }
+
+  desbloquearDominio(dominio: string): void {
+    if (!dominio) return;
+    this.dominiosBloqueados.delete(dominio.trim().toLowerCase().replace(/^@+/, ''));
+  }
+
+  estaBloqueado(direccionCorreo: string): boolean {
+    if (!direccionCorreo) return false;
+    const normalizado = direccionCorreo.trim().toLowerCase();
+    if (this.remitentesBloqueados.has(normalizado)) {
+      return true;
+    }
+    const partes = normalizado.split('@');
+    if (partes.length === 2 && this.dominiosBloqueados.has(partes[1])) {
+      return true;
+    }
+    return false;
+  }
+
+  obtenerRemitentesBloqueados(): ReadonlyArray<string> {
+    return Array.from(this.remitentesBloqueados);
+  }
+
+  obtenerDominiosBloqueados(): ReadonlyArray<string> {
+    return Array.from(this.dominiosBloqueados);
+  }
+
+  // --- Gestion de Etiquetas Personalizadas ---
+
+  private buscarCorreoPorId(idCorreo: string): Correo {
+    const ubicacion = this.obtenerUbicacion(idCorreo);
+    if (!ubicacion) {
+      throw new Error(`No se encontro el correo con id "${idCorreo}" en ninguna bandeja.`);
+    }
+    const elemento = this.bandejas.get(ubicacion)!.obtenerPorId(idCorreo);
+    if (!(elemento instanceof Correo)) {
+      throw new Error(`El elemento con id "${idCorreo}" no es un correo etiquetable.`);
+    }
+    return elemento;
+  }
+
+  etiquetarCorreo(idCorreo: string, etiqueta: string): void {
+    const correo = this.buscarCorreoPorId(idCorreo);
+    correo.agregarEtiqueta(etiqueta);
+  }
+
+  quitarEtiquetaCorreo(idCorreo: string, etiqueta: string): void {
+    const correo = this.buscarCorreoPorId(idCorreo);
+    correo.quitarEtiqueta(etiqueta);
+  }
+
+  obtenerPorEtiqueta(etiqueta: string, tipoBandeja?: TipoBandeja): ReadonlyArray<Correo> {
+    const predicado = tieneEtiqueta(etiqueta);
+    if (tipoBandeja !== undefined) {
+      return this.obtenerBandeja(tipoBandeja).filter(predicado);
+    }
+
+    const bandejasActivas: TipoBandeja[] = [
+      TipoBandeja.ENTRADA,
+      TipoBandeja.ENVIADOS,
+    ];
+    const resultados: Correo[] = [];
+    for (const tipo of bandejasActivas) {
+      resultados.push(...this.obtenerBandeja(tipo).filter(predicado));
+    }
+    return resultados;
   }
 }

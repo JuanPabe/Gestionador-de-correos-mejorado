@@ -6,6 +6,7 @@ export enum TipoBandeja {
   ENVIADOS = 'ENVIADOS',
   BORRADORES = 'BORRADORES',
   ELIMINADOS = 'ELIMINADOS',
+  SPAM = 'SPAM',
 }
 
 // Implementacion generica de bandeja fisica que satisface el contrato IBandeja (SOLID: OCP y LSP)
