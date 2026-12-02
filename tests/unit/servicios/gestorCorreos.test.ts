@@ -44,7 +44,7 @@ describe('GestorCorreos (RF-02 y RF-06: Envio y Gestion de Bandejas)', () => {
     });
 
     it('si se envia un correo que estaba en Borradores, debe dejar de pertenecer a Borradores', () => {
-      gestor.guardarEnBorradores(correo);
+      gestor.guardarBorrador(correo);
       expect(gestor.obtenerBandeja(TipoBandeja.BORRADORES)).toHaveLength(1);
 
       gestor.enviar(correo);
@@ -99,7 +99,7 @@ describe('GestorCorreos (RF-02 y RF-06: Envio y Gestion de Bandejas)', () => {
     });
 
     it('deberia restaurar a Borradores si el correo fue eliminado desde Borradores', () => {
-      gestor.guardarEnBorradores(correo);
+      gestor.guardarBorrador(correo);
       gestor.eliminar(correo.id);
 
       gestor.restaurar(correo.id);

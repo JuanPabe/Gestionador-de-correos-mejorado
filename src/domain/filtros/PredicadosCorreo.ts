@@ -10,13 +10,17 @@ export const remitenteEs = (direccion: string): Predicado => {
   return (correo) => correo.remitente.correo === buscada;
 };
 
+// Todos los predicados de texto se comportan igual: ignoran mayusculas y espacios
+// de los extremos, y un texto vacio no coincide con ningun correo.
 export const asuntoContiene = (texto: string): Predicado => {
-  const buscado = texto.toLowerCase();
+  const buscado = texto ? texto.trim().toLowerCase() : '';
+  if (buscado.length === 0) return () => false;
   return (correo) => correo.asunto.toLowerCase().includes(buscado);
 };
 
 export const contenidoContiene = (texto: string): Predicado => {
-  const buscado = texto.toLowerCase();
+  const buscado = texto ? texto.trim().toLowerCase() : '';
+  if (buscado.length === 0) return () => false;
   return (correo) => correo.cuerpo.toLowerCase().includes(buscado);
 };
 

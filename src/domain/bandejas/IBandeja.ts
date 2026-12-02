@@ -6,7 +6,7 @@ export interface ElementoConId {
 }
 
 // Contrato formal para cualquier bandeja física del sistema (SOLID: ISP e Inversion de Dependencias)
-export interface IBandeja<T extends ElementoConId = any> {
+export interface IBandeja<T extends ElementoConId = ElementoConId> {
   readonly tipo: TipoBandeja;
   cantidad(): number;
   contiene(id: string): boolean;
