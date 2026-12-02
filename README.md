@@ -3,6 +3,8 @@
 Trabajo integrador de **Paradigmas y Lenguajes de Programación II** (UCP).
 Hecho en **TypeScript** con tests en **Vitest**.
 
+El informe, el diagrama de clases, la bitácora y las capturas están en la carpeta [docs](docs/).
+
 ## Cómo usarlo
 
 ```bash
@@ -18,6 +20,7 @@ npm run demo           # ver el sistema funcionando por consola
 - Cuando alguien envía un correo, queda en sus **Enviados** y cada destinatario recibe una **copia** en su **Entrada**.
 - Como cada usuario tiene su propia copia, si uno lo elimina o lo marca como leído, a los demás no les cambia nada.
 - Los **filtros** no guardan correos: guardan una función (predicado) que se evalúa cada vez que se consulta.
+- `FiltroSpam` decide qué remitentes y dominios están bloqueados. Si bloqueás a alguien, sus correos pasan a Spam.
 
 ## Requerimientos
 
@@ -38,9 +41,16 @@ Extras: Spam con bloqueo de remitentes y dominios, y etiquetas.
 
 ## Interfaces
 
-- `IBandeja`: el gestor usa esta interfaz en vez de la clase concreta, así se pueden pasarle otras bandejas por constructor.
+- `IBandeja`: el gestor usa esta interfaz en vez de la clase concreta, así se le pueden pasar otras bandejas por constructor.
 - `ElementoConId`: la implementan `Correo` y `Borrador`, para que los dos se puedan guardar en una bandeja.
 - `BandejaEliminados` hereda de `Bandeja` y además recuerda de qué bandeja vino cada correo, para poder restaurarlo.
+
+## Patrones de diseño
+
+- **Strategy**: cada predicado es una forma distinta de decidir si un correo cumple una condición. `Filtro` la aplica sin saber cuál es.
+- **Composite**: `and`, `or` y `not` arman un predicado a partir de otros, y se usa igual que uno simple.
+- **Factory**: `FiltrosPredefinidos` tiene funciones que crean filtros listos para usar.
+- **Prototype**: `Correo.clonar()` hace la copia que recibe cada destinatario.
 
 ## Tests de la cátedra
 
