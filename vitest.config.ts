@@ -8,7 +8,16 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
-      exclude: ['node_modules', 'dist', 'vitest.config.ts']
-    }
-  }
+      include: ['src/**/*.ts'],
+      // index.ts solo re-exporta modulos; IBandeja.ts solo declara tipos (no genera codigo)
+      exclude: ['src/index.ts', 'src/domain/bandejas/IBandeja.ts'],
+      // La catedra exige cobertura minima del 90 %: el CI falla si no se alcanza
+      thresholds: {
+        statements: 90,
+        branches: 90,
+        functions: 90,
+        lines: 90,
+      },
+    },
+  },
 });

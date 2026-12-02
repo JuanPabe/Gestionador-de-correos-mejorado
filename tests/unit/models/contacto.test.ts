@@ -19,4 +19,9 @@ describe('Contacto (RF-03: Gestión de contactos)', () => {
       'El nombre del contacto no puede estar vacío.'
     );
   });
+
+  it('debería aceptar un correo con espacios y normalizarlo a minúsculas', () => {
+    const contacto = new Contacto('Juan', '  Juan@UCP.edu.ar ');
+    expect(contacto.correo).toBe('juan@ucp.edu.ar');
+  });
 });

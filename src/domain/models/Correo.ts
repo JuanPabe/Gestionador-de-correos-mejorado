@@ -9,7 +9,6 @@ export interface PropiedadesCorreo {
   leido?: boolean;
   favorito?: boolean;
   fechaCreacion?: Date;
-  eliminadoPor?: string[]; // Para mantener compatibilidad con instancias existentes o persistencia
   etiquetas?: string[];
 }
 
@@ -22,7 +21,6 @@ export class Correo {
   private readonly _fechaCreacion: Date;
   private _leido: boolean;
   private _favorito: boolean;
-  private _eliminadoPor: Set<string>; //  Control de eliminación independiente por usuario
   private _etiquetas: Map<string, string>; // clave normalizada -> nombre visible
 
   constructor(propiedades: PropiedadesCorreo) {
@@ -37,7 +35,6 @@ export class Correo {
     this._leido = propiedades.leido ?? false;
     this._favorito = propiedades.favorito ?? false;
     this._fechaCreacion = propiedades.fechaCreacion ?? new Date();
-    this._eliminadoPor = new Set(propiedades.eliminadoPor ?? []);
     this._etiquetas = new Map<string, string>();
     for (const etiqueta of propiedades.etiquetas ?? []) {
       this.agregarEtiqueta(etiqueta);
@@ -78,10 +75,6 @@ export class Correo {
 
   get fechaCreacion(): Date {
     return this._fechaCreacion;
-  }
-
-  get eliminadoPor(): string[] {
-    return Array.from(this._eliminadoPor);
   }
 
   get etiquetas(): ReadonlyArray<string> {
@@ -135,24 +128,6 @@ export class Correo {
 
   desmarcarComoFavorito(): void {
     this._favorito = false;
-  }
-
-  /**
-   * Marca el correo como eliminado para un usuario específico (por su email o identificador)
-   * sin alterar la visibilidad para los demás participantes.
-   */
-  marcarComoEliminadoPara(emailUsuario: string): void {
-    if (emailUsuario && emailUsuario.trim().length > 0) {
-      this._eliminadoPor.add(emailUsuario.trim());
-    }
-  }
-
-  /**
-   * Verifica si el correo fue eliminado por un usuario específico.
-   */
-  estaEliminadoPara(emailUsuario: string): boolean {
-    if (!emailUsuario) return false;
-    return this._eliminadoPor.has(emailUsuario.trim());
   }
 
   private validar(propiedades: PropiedadesCorreo): void {

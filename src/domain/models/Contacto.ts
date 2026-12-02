@@ -6,7 +6,7 @@ export class Contacto {
     if (!nombre || nombre.trim().length === 0) {
       throw new Error('El nombre del contacto no puede estar vacío.');
     }
-    if (!this.esCorreoValido(correo)) {
+    if (!correo || !this.esCorreoValido(correo.trim())) {
       throw new Error('El correo electrónico no tiene un formato válido.');
     }
     this._nombre = nombre.trim();

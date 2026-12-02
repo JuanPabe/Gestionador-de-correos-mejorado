@@ -56,32 +56,74 @@ export class ServidorCorreos {
     return Array.from(this.cuentas.values()).map((c) => c.usuario);
   }
 
+  // RF-02: el remitente guarda el correo en Enviados y el servidor entrega una copia
+  // independiente en la bandeja de Entrada de cada destinatario registrado.
   enviar(emailRemitente: string, correo: Correo): ResultadoEnvio {
     const gestorRemitente = this.obtenerGestor(emailRemitente);
+    this.validarRemitente(emailRemitente, correo);
+    this.validarEntregaPosible(correo);
     gestorRemitente.enviar(correo);
     return this.distribuirADestinatarios(correo);
   }
 
   enviarBorrador(emailRemitente: string, idBorrador: string): ResultadoEnvio {
     const gestorRemitente = this.obtenerGestor(emailRemitente);
+    const borrador = gestorRemitente.obtenerBorrador(idBorrador);
+    if (!borrador) {
+      throw new Error(`No se encontro el borrador con id "${idBorrador}".`);
+    }
+    // Se valida sobre una conversion previa para no mover el borrador si el envio va a fallar
+    const previo = borrador.aCorreo();
+    this.validarRemitente(emailRemitente, previo);
+    this.validarEntregaPosible(previo);
+
     const correoEnviado = gestorRemitente.enviarBorrador(idBorrador);
     return this.distribuirADestinatarios(correoEnviado);
+  }
+
+  // Impide enviar un correo en nombre de otro usuario
+  private validarRemitente(emailRemitente: string, correo: Correo): void {
+    if (correo.remitente.correo !== emailRemitente.trim().toLowerCase()) {
+      throw new Error(
+        `El usuario "${emailRemitente}" no puede enviar un correo cuyo remitente es "${correo.remitente.correo}".`
+      );
+    }
+  }
+
+  // Direcciones de destino sin repetir y sin el propio remitente (su copia queda en Enviados)
+  private direccionesDestino(correo: Correo): string[] {
+    const remitente = correo.remitente.correo;
+    const unicas = new Set(correo.destinatarios.map((d) => d.correo.toLowerCase()));
+    unicas.delete(remitente);
+    return Array.from(unicas);
+  }
+
+  // Verifica ANTES de modificar cualquier bandeja que todas las entregas sean posibles,
+  // para que el envio sea atomico (o se entrega a todos o no se modifica nada).
+  private validarEntregaPosible(correo: Correo): void {
+    for (const direccion of this.direccionesDestino(correo)) {
+      const cuenta = this.cuentas.get(direccion);
+      const ubicacion = cuenta?.gestor.obtenerUbicacion(correo.id);
+      if (ubicacion) {
+        throw new Error(
+          `No se puede entregar el correo "${correo.id}" a "${direccion}": ya existe en su bandeja ${ubicacion}.`
+        );
+      }
+    }
   }
 
   private distribuirADestinatarios(correo: Correo): ResultadoEnvio {
     const entregados: string[] = [];
     const noRegistrados: string[] = [];
 
-    for (const destinatario of correo.destinatarios) {
-      const clave = destinatario.correo.toLowerCase();
-      const cuentaDestino = this.cuentas.get(clave);
-
+    for (const direccion of this.direccionesDestino(correo)) {
+      const cuentaDestino = this.cuentas.get(direccion);
       if (cuentaDestino) {
-        // Entrega una copia independiente para que las acciones de un usuario no afecten a los demas
+        // Copia independiente: las acciones de un usuario no afectan a los demas
         cuentaDestino.gestor.recibir(correo.clonar());
-        entregados.push(destinatario.correo);
+        entregados.push(direccion);
       } else {
-        noRegistrados.push(destinatario.correo);
+        noRegistrados.push(direccion);
       }
     }
 

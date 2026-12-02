@@ -77,9 +77,20 @@ export class GestorCorreos {
     this.dominiosBloqueados = new Set<string>();
   }
 
+  // Devuelve solo los Correo de la bandeja. Los Borrador (aun incompletos) se consultan con
+  // obtenerBorradores(), asi las consultas, filtros y estadisticas trabajan siempre sobre
+  // objetos con todos sus datos obligatorios (evita errores en tiempo de ejecucion).
   obtenerBandeja(tipo: TipoBandeja): ReadonlyArray<Correo> {
     const bandeja = this.bandejas.get(tipo);
-    return bandeja ? (bandeja.obtenerTodos() as ReadonlyArray<Correo>) : [];
+    if (!bandeja) return [];
+    return bandeja.obtenerTodos().filter((e): e is Correo => e instanceof Correo);
+  }
+
+  obtenerBorradores(): ReadonlyArray<Borrador> {
+    return this.bandejas
+      .get(TipoBandeja.BORRADORES)!
+      .obtenerTodos()
+      .filter((e): e is Borrador => e instanceof Borrador);
   }
 
   obtenerUbicacion(idCorreo: string): TipoBandeja | undefined {
@@ -230,8 +241,10 @@ export class GestorCorreos {
     bandejaDestino.agregar(correo);
   }
 
- // Actualiza este método para recibir opcionalmente el email del usuario actual que realiza la acción
-  eliminar(idCorreo: string, emailUsuarioActual?: string): void {
+  // Eliminacion logica: traslada el elemento a Eliminados recordando su bandeja de origen (RF-06).
+  // Como cada usuario tiene su propio gestor y recibe una copia del correo, eliminar aqui
+  // no afecta las bandejas de los demas destinatarios ni los Enviados del remitente.
+  eliminar(idCorreo: string): void {
     const ubicacionActual = this.obtenerUbicacion(idCorreo);
     if (!ubicacionActual) {
       throw new Error(`No se encontro el correo con id "${idCorreo}" para eliminar.`);
@@ -242,41 +255,8 @@ export class GestorCorreos {
     }
 
     const bandejaOrigen = this.bandejas.get(ubicacionActual)!;
-    const elemento = bandejaOrigen.obtenerPorId(idCorreo); // Usamos obtenerPorId en lugar de quitar
-
-    if (!elemento) {
-      throw new Error(`No se encontro el elemento con id "${idCorreo}".`);
-    }
-
-    // Si es un Correo y tenemos el email del usuario, aplicamos la eliminación independiente
-    if (elemento instanceof Correo && emailUsuarioActual) {
-      elemento.marcarComoEliminadoPara(emailUsuarioActual);
-      
-      // Opcional: Solo si el correo fue eliminado por TODOS los participantes involucrados (remitente y destinatarios), 
-      // se podría remover físicamente del sistema o mandar a la papelera general. 
-      // Por ahora, simplemente se oculta para el usuario que lo borró.
-      return;
-    }
-
-    // Comportamiento por defecto (para borradores u otros elementos si no aplica el filtrado por usuario)
     const elementoRemovido = bandejaOrigen.quitar(idCorreo)!;
     this.papelera.agregarConOrigen(elementoRemovido, ubicacionActual);
-  }
-
-  // Modifica la obtención de bandejas para filtrar los correos eliminados por el usuario
-  obtenerBandejaParaUsuario(tipo: TipoBandeja, emailUsuario: string): ReadonlyArray<Correo> {
-    const bandeja = this.bandejas.get(tipo);
-    if (!bandeja) return [];
-
-    const elementos = bandeja.obtenerTodos();
-
-    // Filtramos los correos que hayan sido marcados como eliminados por este usuario específico
-    return (elementos as ReadonlyArray<any>).filter(item => {
-      if (item instanceof Correo) {
-        return !item.estaEliminadoPara(emailUsuario);
-      }
-      return true; // Para borradores u otros elementos que no sean correos
-    });
   }
 
   restaurar(idCorreo: string): void {
@@ -287,6 +267,24 @@ export class GestorCorreos {
 
     const bandejaDestino = this.bandejas.get(restaurado.bandejaOrigen)!;
     bandejaDestino.agregar(restaurado.correo);
+  }
+
+  // --- Estado de lectura y favoritos mediante operaciones del gestor (RF-08 y RF-09) ---
+
+  marcarComoLeido(idCorreo: string): void {
+    this.buscarCorreoPorId(idCorreo).marcarComoLeido();
+  }
+
+  marcarComoNoLeido(idCorreo: string): void {
+    this.buscarCorreoPorId(idCorreo).marcarComoNoLeido();
+  }
+
+  marcarComoFavorito(idCorreo: string): void {
+    this.buscarCorreoPorId(idCorreo).marcarComoFavorito();
+  }
+
+  desmarcarComoFavorito(idCorreo: string): void {
+    this.buscarCorreoPorId(idCorreo).desmarcarComoFavorito();
   }
 
   // Refactor funcional: filtra correos no leidos usando combinador not(estaLeido) (RF-08)
@@ -421,6 +419,7 @@ export class GestorCorreos {
 
   // --- Gestion de Etiquetas Personalizadas ---
 
+  // Busca un Correo en cualquier bandeja del usuario (incluida Eliminados)
   private buscarCorreoPorId(idCorreo: string): Correo {
     const ubicacion = this.obtenerUbicacion(idCorreo);
     if (!ubicacion) {
@@ -428,7 +427,7 @@ export class GestorCorreos {
     }
     const elemento = this.bandejas.get(ubicacion)!.obtenerPorId(idCorreo);
     if (!(elemento instanceof Correo)) {
-      throw new Error(`El elemento con id "${idCorreo}" no es un correo etiquetable.`);
+      throw new Error(`El elemento con id "${idCorreo}" no es un correo (es un borrador).`);
     }
     return elemento;
   }
