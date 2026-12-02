@@ -45,6 +45,13 @@ export const destinatarioContiene = (texto: string): Predicado => {
     );
 };
 
+// Predicado funcional para filtrar correos por etiqueta personalizada (case-insensitive)
+export const tieneEtiqueta = (etiqueta: string): Predicado => {
+  const buscada = etiqueta ? etiqueta.trim().toLowerCase() : '';
+  if (buscada.length === 0) return () => false;
+  return (correo) => correo.tieneEtiqueta(buscada);
+};
+
 // Predicado compuesto que une con OR logico la coincidencia en cualquier campo textual (RF-04)
 export const textoLibreContiene = (texto: string): Predicado => {
   const buscado = texto.trim().toLowerCase();
