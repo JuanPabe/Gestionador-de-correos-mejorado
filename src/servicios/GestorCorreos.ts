@@ -86,9 +86,10 @@ export class GestorCorreos {
   // obtenerBorradores(), asi las consultas, filtros y estadisticas trabajan siempre sobre
   // objetos con todos sus datos obligatorios (evita errores en tiempo de ejecucion).
   obtenerBandeja(tipo: TipoBandeja): ReadonlyArray<Correo> {
-    const bandeja = this.bandejas.get(tipo);
-    if (!bandeja) return [];
-    return bandeja.obtenerTodos().filter((e): e is Correo => e instanceof Correo);
+    return this.bandejas
+      .get(tipo)!
+      .obtenerTodos()
+      .filter((e): e is Correo => e instanceof Correo);
   }
 
   obtenerBorradores(): ReadonlyArray<Borrador> {

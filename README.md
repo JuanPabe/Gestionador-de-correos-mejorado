@@ -7,6 +7,8 @@ El informe, el diagrama de clases, la bitácora y las capturas están en la carp
 
 ## Cómo usarlo
 
+Necesita **Node.js 22.12 o más nuevo**.
+
 ```bash
 npm ci                 # instalar
 npm test               # correr los tests
