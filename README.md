@@ -3,7 +3,18 @@
 Trabajo integrador de **Paradigmas y Lenguajes de Programación II** (UCP).
 Hecho en **TypeScript** con tests en **Vitest**.
 
-El informe, el diagrama de clases, la bitácora y las capturas están en la carpeta [docs](docs/).
+El informe, el diagrama de clases y las capturas están en la carpeta [docs](docs/).
+
+## Correcciones para el recuperatorio
+
+| Observación de la cátedra | Qué cambié | Dónde verlo |
+|---|---|---|
+| El envío y el reparto estaban en los tests | Ahora los hace `ServidorCorreos.enviar()`; los tests solo lo llaman | `src/servicios/ServidorCorreos.ts` |
+| Las bandejas no eran por usuario | Cada usuario tiene su `GestorCorreos` y recibe su propia copia del correo | `ServidorCorreos`, `Correo.clonar()` |
+| Los tests no comprobaban estados | Cada test revisa en qué bandeja quedó cada correo, cuántos hay y si está leído | `tests/` |
+| Faltaban los 3 tests pedidos | Envío a 3, eliminación en uno y 100 correos con filtros | `tests/integracion/escenariosCatedra.test.ts` |
+| Los 10 RF con cobertura ≥90 % | 199 tests, cobertura mínima de 90 % configurada (si baja, falla) | `vitest.config.mts`, [captura](docs/capturas/tests-y-cobertura.png) |
+| Interfaces | `IBandeja` y `ElementoConId` | `src/domain/bandejas/IBandeja.ts` |
 
 ## Cómo usarlo
 
